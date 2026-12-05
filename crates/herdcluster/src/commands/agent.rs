@@ -439,14 +439,11 @@ pub(crate) fn agent_status(a: &cluster_fleet::FleetAgent) -> String {
         .unwrap_or_else(|| "-".into())
 }
 
-/// Display name for an agent row: parsed `name`, then the terminal title
-/// aliases real herdr responses carry.
+/// Display name for an agent row. Only the agent's registered name counts;
+/// terminal titles describe the current task, not the agent, and showing
+/// them here made the table disagree with `--json` (`"name": null`).
 pub(crate) fn agent_display_name(a: &cluster_fleet::FleetAgent) -> String {
-    a.name
-        .clone()
-        .or_else(|| extra_str(a, "terminal_title_stripped"))
-        .or_else(|| extra_str(a, "terminal_title"))
-        .unwrap_or_else(|| "-".into())
+    a.name.clone().unwrap_or_else(|| "-".into())
 }
 
 fn extra_str(a: &cluster_fleet::FleetAgent, key: &str) -> Option<String> {
@@ -487,6 +484,25 @@ mod tests {
         assert_eq!(row[1], "wsl");
         assert_eq!(row[3], "unreachable");
         assert_eq!(row[4], "socket missing");
+    }
+
+    #[test]
+    fn agent_display_name_ignores_terminal_title() {
+        let mut extra = Map::new();
+        extra.insert(
+            "terminal_title_stripped".into(),
+            serde_json::Value::String("Herdr-pool peer messaging bootstrap".into()),
+        );
+        let agent = FleetAgent {
+            machine: "local".into(),
+            id: "local/w1:p1".into(),
+            agent: "w1:p1".into(),
+            name: None,
+            kind: Some("claude".into()),
+            status: Some("working".into()),
+            extra,
+        };
+        assert_eq!(agent_display_name(&agent), "-");
     }
 
     #[test]
